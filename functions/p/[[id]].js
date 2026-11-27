@@ -520,6 +520,43 @@ export async function onRequest(context) {
     .ozPlayer:fullscreen { aspect-ratio: auto; }
     body.vLocked { overflow: hidden; }
 
+    /* ===== PHOTO + LIGHTBOX ===== */
+    .ozPhoto { cursor: zoom-in; -webkit-tap-highlight-color: transparent; }
+    .ozPhoto img.heroMedia { position: relative; z-index: 1; object-fit: contain; }
+    .pZoom {
+      position: absolute; right: 10px; bottom: 10px; z-index: 2; width: 32px; height: 32px; border-radius: 999px;
+      display: flex; align-items: center; justify-content: center; color: #fff;
+      background: rgba(0,0,0,0.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.16);
+    }
+    .pZoom svg { width: 15px; height: 15px; display: block; }
+    .hero.sensitive:not(.revealed) .pZoom { display: none; }
+    .hero.sensitive:not(.revealed).ozPhoto { cursor: default; }
+    .lb {
+      position: fixed; inset: 0; z-index: 2000; background: #000;
+      display: flex; align-items: center; justify-content: center;
+      opacity: 0; transition: opacity .22s ease; -webkit-tap-highlight-color: transparent;
+    }
+    .lb.open { opacity: 1; }
+    .lbScroll { position: absolute; inset: 0; overflow: auto; -webkit-overflow-scrolling: touch; display: flex; }
+    .lbScroll img {
+      margin: auto; max-width: 100%; max-height: 100%; object-fit: contain; display: block;
+      transform: scale(.96); transition: transform .25s cubic-bezier(.16,1,.3,1); cursor: zoom-in;
+    }
+    .lb.open .lbScroll img { transform: none; }
+    .lb.zoomed .lbScroll img { max-width: none; max-height: none; width: 250%; cursor: zoom-out; }
+    .lbClose {
+      position: absolute; top: calc(env(safe-area-inset-top) + 12px); left: 12px; z-index: 2;
+      appearance: none; border: 0; width: 40px; height: 40px; border-radius: 999px; cursor: pointer; color: #fff;
+      background: rgba(255,255,255,0.14); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .lbClose svg { width: 16px; height: 16px; display: block; }
+    .lbHint {
+      position: absolute; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 18px); z-index: 2;
+      text-align: center; font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.55); pointer-events: none;
+    }
+
     /* ===== META ===== */
     .meta { padding: 16px; }
 
@@ -924,8 +961,24 @@ export async function onRequest(context) {
       track.addEventListener('click', function(e){ e.stopPropagation(); });
 
       // Full screen: real fullscreen where the browser allows it, otherwise our own.
+      // The card has a transform, which traps position:fixed inside it on iOS.
+      // So for our own full screen the player moves to <body> and comes back after.
+      var holder = null;
       function setExpanded(on){
-        cls('expanded', on); document.body.classList.toggle('vLocked', on); showUI();
+        var wasPlaying = !v.paused;
+        if (on && !holder) {
+          holder = document.createElement('div');
+          holder.className = box.className.replace(/\b(expanded|ui|playing|loading)\b/g, '');
+          holder.style.aspectRatio = '16 / 9'; holder.style.background = '#000';
+          box.parentNode.insertBefore(holder, box);
+          document.body.appendChild(box);
+        } else if (!on && holder) {
+          holder.parentNode.replaceChild(box, holder);
+          holder = null;
+        }
+        cls('expanded', on); document.body.classList.toggle('vLocked', on);
+        if (wasPlaying && v.paused) v.play().catch(function(){});
+        showUI();
       }
       q('[data-v="expand"]').addEventListener('click', function(e){
         e.stopPropagation();
@@ -959,6 +1012,50 @@ export async function onRequest(context) {
       }
       var reveal = document.getElementById('revealBtn');
       if (reveal) reveal.addEventListener('click', function(){ userPaused = false; play(true); });
+    })();
+  </script>
+  <script>
+    (function(){
+      var box = document.getElementById('heroEl');
+      if (!box || !box.classList.contains('ozPhoto')) return;
+      var src = box.querySelector('img.heroMedia').getAttribute('src');
+      var lb = null, lastTap = 0;
+      function close(){
+        if (!lb) return;
+        lb.classList.remove('open'); document.body.classList.remove('vLocked');
+        var el = lb; lb = null; setTimeout(function(){ el.remove(); }, 220);
+      }
+      function open(){
+        if (box.classList.contains('sensitive') && !box.classList.contains('revealed')) return;
+        lb = document.createElement('div');
+        lb.className = 'lb';
+        lb.innerHTML = '<div class="lbScroll"><img alt="Post media" /></div>' +
+          '<button class="lbClose" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>' +
+          '<div class="lbHint">Double-tap to zoom</div>';
+        lb.querySelector('img').src = src;
+        document.body.appendChild(lb); document.body.classList.add('vLocked');
+        requestAnimationFrame(function(){ lb.classList.add('open'); });
+        var scroller = lb.querySelector('.lbScroll'), img = lb.querySelector('img');
+        lb.querySelector('.lbClose').addEventListener('click', function(e){ e.stopPropagation(); close(); });
+        scroller.addEventListener('click', function(e){
+          var now = Date.now();
+          if (e.target === img && now - lastTap < 320) {
+            // Double tap / double click: zoom in on that spot, or back out.
+            var r = img.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
+            var z = lb.classList.toggle('zoomed');
+            if (z) requestAnimationFrame(function(){
+              scroller.scrollLeft = fx * scroller.scrollWidth - scroller.clientWidth / 2;
+              scroller.scrollTop = fy * scroller.scrollHeight - scroller.clientHeight / 2;
+            });
+            lastTap = 0; return;
+          }
+          lastTap = now;
+          if (e.target !== img) setTimeout(function(){ if (lastTap === now && lb && !lb.classList.contains('zoomed')) close(); }, 330);
+        });
+      }
+      box.addEventListener('click', function(e){ if (e.target.closest('.revealBtn')) return; open(); });
+      box.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+      document.addEventListener('keydown', function(e){ if (e.key === 'Escape') close(); });
     })();
   </script>
 </body>
@@ -1111,10 +1208,12 @@ function renderHero(hero, mediaType, isNsfw, isSpoiler) {
         ${overlay}
       </div>`;
   }
+  const src = escapeHtml(hero.url);
   return `
-    <div class="${heroClass}" id="heroEl">
-      <img class="heroMedia" src="${escapeHtml(hero.url)}" alt="Post media" loading="eager" />
-      ${badge}
+    <div class="${heroClass} ozPhoto" id="heroEl" role="button" tabindex="0" aria-label="View photo full size">
+      <div class="vBackdrop" style="background-image:url('${src}')"></div>
+      <img class="heroMedia" src="${src}" alt="Post media" loading="eager" />
+      <span class="pZoom" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5"/></svg></span>
       ${overlay}
     </div>`;
 }
