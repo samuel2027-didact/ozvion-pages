@@ -65,7 +65,7 @@ export async function onRequest(context) {
         serviceRoleKey,
         table: "communities",
         filter: `id=eq.${post.community_id}`,
-        select: "id,name,handle,icon_url,banner_url,description",
+        select: "id,name,handle,icon_url,banner_url,description,member_count,created_at",
       })
     : null;
 
@@ -96,6 +96,15 @@ export async function onRequest(context) {
   const communityHandle = normalizeHandle(safeText(community?.handle), communityName);
   const communityIcon = pickFirstHttp(community?.icon_url);
   const communityUrl = joinUrl(siteUrl, safeText(community?.handle));
+  // Desktop sidebar (Reddit-style "About community").
+  const communityBanner = pickFirstHttp(community?.banner_url);
+  const communityAbout = safeText(community?.description);
+  const communityMembers = Number(community?.member_count || 0);
+  const communityCreated = (() => {
+    const d = new Date(community?.created_at);
+    return isNaN(d) ? "" : d.toLocaleDateString("en-US", { month: "short", year: "numeric" });
+  })();
+  const fmtCount = (n) => n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M" : n >= 1e3 ? (n / 1e3).toFixed(1).replace(/\.0$/, "") + "K" : String(n);
 
   const createdAt = safeText(post.created_at);
   const timeAgoText = createdAt ? timeAgo(createdAt) : "";
@@ -697,6 +706,61 @@ export async function onRequest(context) {
       .floatingBar { display: none; }
       .footer { padding-bottom: 40px; }
     }
+    /* ===== DESKTOP (Reddit-style: post left, community sidebar right) ===== */
+    .pSide { display: none; }
+    @media (min-width: 1024px) {
+      .wrap, .topBannerInner { max-width: 1120px; padding-left: 24px; padding-right: 24px; }
+      .postLayout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; }
+      .hero { aspect-ratio: auto; height: min(68vh, 620px); }
+      .ozPlayer.expanded { height: 100vh; }
+      .postTitle { font-size: 28px; }
+      .postBody { font-size: 15.5px; }
+      .pSide { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 92px; margin-top: 16px; }
+      .pSideCard, .pPromo {
+        background: var(--card); border: 1px solid var(--border); border-radius: 20px; overflow: hidden;
+        box-shadow: 0 18px 50px rgba(0,0,0,0.35);
+      }
+      .pSideBanner {
+        height: 72px; background-color: #0C1628; background-size: cover; background-position: center;
+        background-image: radial-gradient(ellipse 60% 120% at 15% 0%, rgba(36,89,245,.55), transparent 70%),
+          linear-gradient(135deg, #0F1D3A, #0A111D);
+      }
+      .pSideBody { padding: 0 20px 20px; }
+      .pSide a { color: inherit; }
+      .pSideComm { display: block; text-decoration: none; }
+      .pSideComm > div { margin-top: 8px; }
+      .pSideComm img {
+        display: block; margin-top: -28px; width: 56px; height: 56px; border-radius: 16px; object-fit: cover; border: 3px solid var(--card); background: var(--card-elevated);
+      }
+      .pSideHandle { font-size: 16px; font-weight: 800; letter-spacing: -0.01em; }
+      .pSideName { font-size: 12.5px; color: var(--text-tertiary); margin-top: 1px; }
+      .pSideAbout { margin-top: 14px; font-size: 13.5px; line-height: 1.55; color: var(--text-secondary); }
+      .pSideStats {
+        display: flex; margin-top: 16px; border: 1px solid var(--border); border-radius: 14px; overflow: hidden;
+        background: rgba(255,255,255,0.025);
+      }
+      .pSideStats div { flex: 1; padding: 11px 8px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
+      .pSideStats div + div { border-left: 1px solid var(--border); }
+      .pSideStats b { font-size: 15px; font-weight: 800; }
+      .pSideStats span { font-size: 11.5px; color: var(--text-tertiary); }
+      .pSideBtn {
+        margin-top: 16px; display: flex; justify-content: center; padding: 11px; border-radius: 999px; text-decoration: none;
+        font-size: 14px; font-weight: 800; background: rgba(255,255,255,0.07); border: 1px solid var(--border);
+        transition: background .15s ease;
+      }
+      .pSideBtn:hover { background: rgba(255,255,255,0.11); }
+      .pPromo {
+        display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 20px;
+        background: radial-gradient(ellipse 120% 90% at 0% 0%, rgba(36,89,245,0.22), transparent 60%), var(--card);
+      }
+      .pPromoLogo { width: 48px; height: 48px; border-radius: 12px; box-shadow: 0 8px 24px rgba(36,89,245,0.4); margin-bottom: 4px; }
+      .pPromoTitle { font-size: 16px; font-weight: 800; letter-spacing: -0.01em; }
+      .pPromoText { font-size: 13px; line-height: 1.5; color: var(--text-secondary); }
+      .pPromoSoon {
+        margin-top: 4px; font-size: 12px; font-weight: 700; color: var(--text-tertiary); padding: 7px 12px; border-radius: 999px;
+        background: rgba(255,255,255,0.06); border: 1px solid var(--border);
+      }
+    }
   </style>
 </head>
 
@@ -721,6 +785,7 @@ export async function onRequest(context) {
 
   <!-- ===== MAIN CARD ===== -->
   <div class="wrap">
+    <div class="postLayout">
     <div class="card">
 
       <!-- Community Bar -->
@@ -781,6 +846,35 @@ export async function onRequest(context) {
         }
       </div>
 
+    </div>
+
+    <!-- Desktop sidebar -->
+    <aside class="pSide">
+      ${community ? `
+      <div class="pSideCard">
+        <div class="pSideBanner" ${communityBanner ? `style="background-image:url('${escapeHtml(communityBanner)}')"` : ""}></div>
+        <div class="pSideBody">
+          <a class="pSideComm" href="${escapeHtml(communityUrl)}">
+            <img src="${escapeHtml(communityIcon || planeFallback)}" alt="" onerror="this.onerror=null;this.src='${planeFallback}'" />
+            <div><div class="pSideHandle">${escapeHtml(communityHandle)}</div><div class="pSideName">${escapeHtml(communityName)}</div></div>
+          </a>
+          ${communityAbout ? `<p class="pSideAbout">${escapeHtml(stripAndTrim(communityAbout, 220))}</p>` : ""}
+          <div class="pSideStats">
+            <div><b>${escapeHtml(fmtCount(communityMembers))}</b><span>${communityMembers === 1 ? "Member" : "Members"}</span></div>
+            ${communityCreated ? `<div><b>${escapeHtml(communityCreated)}</b><span>Created</span></div>` : ""}
+          </div>
+          <a class="pSideBtn" href="${escapeHtml(communityUrl)}">View community</a>
+        </div>
+      </div>` : ""}
+      <div class="pPromo">
+        <img class="pPromoLogo" src="${escapeHtml(appIconUrl)}" alt="" onerror="this.onerror=null;this.src='${planeFallback}'" />
+        <div class="pPromoTitle">Ozvion for iPhone</div>
+        <p class="pPromoText">Spottings, airline communities and live streams from the runway — all in one app.</p>
+        ${storeUrl
+          ? `<a class="btn btn-primary" href="${escapeHtml(storeUrl)}" rel="noopener">Download on the App Store</a>`
+          : `<div class="pPromoSoon">Coming soon to the App Store</div>`}
+      </div>
+    </aside>
     </div>
 
     <!-- Footer -->

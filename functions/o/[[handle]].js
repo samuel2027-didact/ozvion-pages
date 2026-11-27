@@ -46,25 +46,42 @@ export async function onRequest(context) {
   const description = about ? trim(about, 160) : `Join ${handle} on Ozvion — The Aviation Community.`;
 
   const body = `
-    <section class="card">
-      <div class="banner" ${banner ? `style="background-image:url('${esc(banner)}')"` : ""}></div>
-      <div class="head">
-        <img class="avatarLg commIcon" src="${esc(icon || cfg.logoFallback)}" alt="" onerror="this.onerror=null;this.src='${cfg.logoFallback}'" />
-        <h1>${esc(handle)}</h1>
-        ${name !== handle ? `<div class="sub"><span>${esc(name)}</span></div>` : ""}
-        ${created ? `<div class="meta">${ICON.calendar}Created ${esc(created)}</div>` : ""}
-        ${about ? `<p class="about">${esc(trim(about, 400))}</p>` : ""}
-        ${statBlock([
-          [fmt(members), plural(members, "Member", "Members")],
-          postCount !== null && [fmt(postCount), plural(postCount, "Post", "Posts")],
-        ])}
+    <div class="layout">
+      <div class="card group">
+        <section class="heroCard">
+          <div class="banner" ${banner ? `style="background-image:url('${esc(banner)}')"` : ""}></div>
+          <div class="head">
+            <img class="avatarLg commIcon" src="${esc(icon || cfg.logoFallback)}" alt="" onerror="this.onerror=null;this.src='${cfg.logoFallback}'" />
+            <div class="names">
+              <h1>${esc(handle)}</h1>
+              ${name !== handle ? `<div class="sub"><span>${esc(name)}</span></div>` : ""}
+              ${created ? `<div class="meta">${ICON.calendar}Created ${esc(created)}</div>` : ""}
+            </div>
+            <a class="btn btn-primary headCta" href="#" data-open>Join in Ozvion</a>
+          </div>
+        </section>
+        <aside class="side">
+          <div class="sideCard">
+            <div class="sideBody">
+              <div class="sideTitle">About ${esc(handle)}</div>
+              ${about ? `<p class="about">${esc(trim(about, 400))}</p>` : ""}
+              ${statBlock([
+                [fmt(members), plural(members, "Member", "Members")],
+                postCount !== null && [fmt(postCount), plural(postCount, "Post", "Posts")],
+              ])}
+            </div>
+            ${ctaBlock(cfg, `Join ${esc(handle)} in <strong>Ozvion</strong>`, "Post · Vote · Go live with the community")}
+          </div>
+          ${promoCard(cfg)}
+        </aside>
       </div>
-      ${ctaBlock(cfg, `Join ${esc(handle)} in <strong>Ozvion</strong>`, "Post · Vote · Go live with the community")}
-    </section>
-    <div class="sectionHead">
-      <h3 class="sectionTitle">Hot in ${esc(handle)}</h3>
-    </div>
-    ${postsSection(cfg, posts, "No posts yet", `Be the first to post in ${esc(handle)}.`, `See all posts in ${handle}`)}`;
+      <section class="feedCol">
+        <div class="sectionHead">
+          <h3 class="sectionTitle">Hot in ${esc(handle)}</h3>
+        </div>
+        ${postsSection(cfg, posts, "No posts yet", `Be the first to post in ${esc(handle)}.`, `See all posts in ${handle}`)}
+      </section>
+    </div>`;
 
   return page(cfg, {
     title: `${handle} — ${name} on Ozvion`,
@@ -186,6 +203,17 @@ function ctaBlock(cfg, headline, sub) {
     ${cfg.storeUrl
       ? `<a class="ctaStore" href="${esc(cfg.storeUrl)}" rel="noopener">Don't have the app? Download it free →</a>`
       : `<div class="ctaStore" id="comingSoon">Coming soon to the App Store</div>`}
+  </div>`;
+}
+
+function promoCard(cfg) {
+  return `<div class="promo">
+    <img class="promoLogo" src="${esc(cfg.appIcon)}" alt="" onerror="this.onerror=null;this.src='${cfg.logoFallback}'" />
+    <div class="promoTitle">Ozvion for iPhone</div>
+    <p class="promoText">Spottings, airline communities and live streams from the runway — all in one app.</p>
+    ${cfg.storeUrl
+      ? `<a class="btn btn-primary promoBtn" href="${esc(cfg.storeUrl)}" rel="noopener">Download on the App Store</a>`
+      : `<div class="promoSoon">Coming soon to the App Store</div>`}
   </div>`;
 }
 
@@ -472,6 +500,55 @@ display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrin
   .footer{padding-bottom:48px}
   .grid{grid-template-columns:repeat(3,1fr)}
   .banner{height:190px}
+}
+/* Mobile: hero + about read as one card (unchanged look). Desktop pieces stay hidden. */
+.group{padding:0}
+.heroCard,.sideCard{background:transparent}
+.head .names{min-width:0}
+.sideBody{padding:0 18px}
+.sideTitle,.headCta,.promo{display:none}
+
+/* ===== Desktop (Reddit-style: wide header, content left, sticky About right) ===== */
+@media (min-width:1024px){
+  .topInner{max-width:1120px;padding:0 24px}
+  .wrap{max-width:1120px;padding:0 24px}
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;grid-template-areas:"hero hero" "feed side";
+    column-gap:24px;align-items:start;margin-top:20px}
+  .group{display:contents}
+  .heroCard,.sideCard,.promo{background:var(--card);border:1px solid var(--border);border-radius:20px;overflow:hidden;
+    box-shadow:0 18px 50px rgba(0,0,0,.35)}
+  .heroCard{grid-area:hero;animation:enter .5s cubic-bezier(.16,1,.3,1) both}
+  .banner{height:220px}
+  .head{display:flex;align-items:flex-end;gap:20px;padding:0 28px 24px}
+  .avatarLg{width:120px;height:120px;margin-top:-56px;flex-shrink:0;border-width:5px}
+  .commIcon{border-radius:30px}
+  .head h1{margin-top:0;font-size:32px}
+  .head .names{flex:1;padding-bottom:2px}
+  .sub{font-size:15px}
+  .headCta{display:inline-flex;padding:12px 22px;font-size:14.5px;margin-bottom:6px}
+  .side{grid-area:side;position:sticky;top:84px;display:flex;flex-direction:column;gap:16px;margin-top:24px}
+  .sideBody{padding:20px 20px 0}
+  .sideTitle{display:block;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--text-tertiary)}
+  .side .about{margin-top:10px;font-size:14px}
+  .side .stats{margin:16px 0 20px}
+  .side .cta{padding:18px 20px 20px}
+  .side .ctaHeadline{font-size:14px}
+  .side .btn-cta{padding:13px 22px;font-size:15px}
+  .promo{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:20px;
+    background:radial-gradient(ellipse 120% 90% at 0% 0%,rgba(36,89,245,.22),transparent 60%),var(--card)}
+  .promoLogo{width:48px;height:48px;border-radius:12px;box-shadow:0 8px 24px rgba(36,89,245,.4);margin-bottom:4px}
+  .promoTitle{font-size:16px;font-weight:800;letter-spacing:-.01em}
+  .promoText{font-size:13px;line-height:1.5;color:var(--text-secondary)}
+  .promoSoon{margin-top:4px;font-size:12px;font-weight:700;color:var(--text-tertiary);padding:7px 12px;border-radius:999px;
+    background:var(--chip);border:1px solid var(--border)}
+  .promoBtn{margin-top:4px}
+  .feedCol{grid-area:feed;min-width:0}
+  .feedCol .sectionHead{margin-top:26px}
+  .grid{grid-template-columns:repeat(3,1fr);gap:14px}
+  .footer{padding:56px 0 48px}
+}
+@media (min-width:1280px){
+  .layout{grid-template-columns:minmax(0,1fr) 340px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 `;
