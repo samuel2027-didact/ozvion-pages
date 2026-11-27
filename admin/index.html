@@ -704,7 +704,7 @@ function renderDetail() {
       <button class="icon-btn back-btn" id="backBtn">${icon("arrow-left")}</button>
       <span style="width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:${alpha(k.tint,.15)};color:${k.tint}">${icon(k.icon, 'style="width:18px;height:18px"')}</span>
       <div style="min-width:0"><h3>${k.label} report${it.reported_username ? ` · <span style="color:var(--muted);font-weight:600">@${esc(it.reported_username)}</span>` : ""}</h3>
-      <small>${it.report_count === 1 ? "1 report" : it.report_count + " reports"} · last ${ago(it.last_reported_at)} ago${it.community_name ? " · o/" + esc(it.community_name) : ""}</small></div>
+      <small>${it.report_count === 1 ? "1 report" : it.report_count + " reports"} · last ${ago(it.last_reported_at) === "now" ? "just now" : ago(it.last_reported_at) + " ago"}${it.community_name ? " · o/" + esc(it.community_name) : ""}</small></div>
       <button class="icon-btn" id="reloadBtn" title="Reload" style="margin-left:auto">${icon("refresh")}</button>
     </div>`;
 
