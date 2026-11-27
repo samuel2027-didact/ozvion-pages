@@ -394,6 +394,132 @@ export async function onRequest(context) {
       color: rgba(255, 255, 255, 0.9);
     }
 
+    /* ===== VIDEO PLAYER (custom, app-style) ===== */
+    .ozPlayer { user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+    .ozPlayer video { position: relative; z-index: 1; object-fit: contain; background: transparent; }
+    .vBackdrop {
+      position: absolute; inset: -40px; z-index: 0;
+      background: center/cover no-repeat; filter: blur(36px) brightness(0.45) saturate(1.2);
+    }
+    .vTap { position: absolute; inset: 0; z-index: 2; cursor: pointer; }
+    .vScrim {
+      position: absolute; left: 0; right: 0; bottom: 0; height: 45%; z-index: 2; pointer-events: none;
+      background: linear-gradient(180deg, transparent, rgba(0,0,0,0.65));
+      opacity: 0; transition: opacity .25s ease;
+    }
+    .ozPlayer svg { display: block; }
+    .vBigPlay {
+      position: absolute; left: 50%; top: 50%; z-index: 4;
+      width: 68px; height: 68px; margin: -34px 0 0 -34px; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.22); cursor: pointer;
+      background: rgba(10,14,20,0.45); backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4);
+      color: #fff; display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+      transition: transform .18s ease, opacity .2s ease;
+    }
+    .vBigPlay:active { transform: scale(0.94); }
+    .vBigPlay svg { width: 26px; height: 26px; margin-left: 3px; }
+    .vFlash {
+      position: absolute; left: 50%; top: 50%; z-index: 4; pointer-events: none;
+      width: 60px; height: 60px; margin: -30px 0 0 -30px; border-radius: 999px;
+      background: rgba(0,0,0,0.45); color: #fff; display: flex; align-items: center; justify-content: center;
+      opacity: 0; transform: scale(0.8);
+    }
+    .vFlash svg { width: 24px; height: 24px; }
+    .vFlash.go { animation: vFlash .55s ease forwards; }
+    @keyframes vFlash { 0% { opacity: 0; transform: scale(.8); } 25% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.15); } }
+    .vSpinner {
+      position: absolute; left: 50%; top: 50%; z-index: 3; width: 34px; height: 34px; margin: -17px 0 0 -17px;
+      border-radius: 999px; border: 3px solid rgba(255,255,255,0.25); border-top-color: #fff;
+      animation: vSpin .8s linear infinite; display: none; pointer-events: none;
+    }
+    @keyframes vSpin { to { transform: rotate(360deg); } }
+    .vBar {
+      position: absolute; left: 0; right: 0; bottom: 0; z-index: 5;
+      display: flex; align-items: center; gap: 4px; padding: 0 8px 6px;
+      opacity: 0; transform: translateY(6px); pointer-events: none;
+      transition: opacity .22s ease, transform .22s ease;
+    }
+    .vBtn {
+      appearance: none; border: 0; background: transparent; color: #fff; cursor: pointer;
+      width: 36px; height: 36px; border-radius: 999px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .vBtn:active { background: rgba(255,255,255,0.12); }
+    .vBtn svg { width: 18px; height: 18px; }
+    .vTrack { position: relative; flex: 1; height: 36px; cursor: pointer; touch-action: none; }
+    .vTrack .rail, .vTrack .buf, .vTrack .fill {
+      position: absolute; left: 0; top: 50%; height: 4px; margin-top: -2px; border-radius: 999px;
+    }
+    .vTrack .rail { right: 0; background: rgba(255,255,255,0.22); }
+    .vTrack .buf { width: 0; background: rgba(255,255,255,0.32); }
+    .vTrack .fill { width: 0; background: linear-gradient(90deg, var(--accent), var(--accent-soft)); }
+    .vTrack .knob {
+      position: absolute; top: 50%; left: 0; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 999px;
+      background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,0.4); transition: transform .12s ease;
+    }
+    .ozPlayer.scrubbing .vTrack .knob { transform: scale(1.35); }
+    .vTime {
+      font-size: 12px; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums;
+      min-width: 42px; text-align: right; padding-right: 2px; text-shadow: 0 1px 4px rgba(0,0,0,0.5);
+    }
+    .vMini {
+      position: absolute; left: 0; right: 0; bottom: 0; height: 3px; z-index: 4; pointer-events: none;
+      background: rgba(255,255,255,0.15); opacity: 0; transition: opacity .2s ease;
+    }
+    .vMini i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent-soft)); }
+    .vMute {
+      position: absolute; right: 10px; bottom: 12px; z-index: 5;
+      appearance: none; border: 0; cursor: pointer; color: #fff;
+      width: 32px; height: 32px; border-radius: 999px; display: flex; align-items: center; justify-content: center;
+      background: rgba(0,0,0,0.6); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      opacity: 0; pointer-events: none; transition: opacity .2s ease;
+    }
+    .vMute svg { width: 15px; height: 15px; }
+    .vEnd {
+      position: absolute; inset: 0; z-index: 6; display: none; align-items: center; justify-content: center; gap: 34px;
+      background: rgba(0,0,0,0.5);
+    }
+    .vEndBtn {
+      appearance: none; border: 0; background: transparent; color: #fff; cursor: pointer; text-decoration: none;
+      display: flex; flex-direction: column; align-items: center; gap: 9px;
+      font-family: var(--font); font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+    }
+    .vEndBtn .ring {
+      width: 56px; height: 56px; border-radius: 999px; border: 2px solid #fff; display: flex; align-items: center; justify-content: center;
+    }
+    .vEndBtn.accent .ring { border-color: transparent; background: linear-gradient(135deg, var(--accent), var(--accent-soft)); }
+    .vEndBtn svg { width: 22px; height: 22px; }
+    .vError {
+      position: absolute; inset: 0; z-index: 6; display: none; flex-direction: column; align-items: center; justify-content: center;
+      gap: 6px; text-align: center; padding: 20px; background: rgba(0,0,0,0.6); color: #fff; font-size: 14px; font-weight: 700;
+    }
+    .vError span { font-size: 12.5px; font-weight: 500; color: rgba(255,255,255,0.7); }
+
+    /* states */
+    .ozPlayer.started .vBigPlay { opacity: 0; pointer-events: none; transform: scale(0.85); }
+    .ozPlayer.loading .vSpinner { display: block; }
+    .ozPlayer.started.ui .vBar { opacity: 1; transform: none; pointer-events: auto; }
+    .ozPlayer.started.ui .vScrim { opacity: 1; }
+    .ozPlayer.started:not(.ui) .vMini { opacity: 1; }
+    .ozPlayer.started:not(.ui).playing .vMute { opacity: 1; pointer-events: auto; }
+    .ozPlayer.ended .vEnd { display: flex; }
+    .ozPlayer.ended .vBar, .ozPlayer.ended .vMini, .ozPlayer.ended .vMute, .ozPlayer.ended .vScrim { opacity: 0 !important; pointer-events: none !important; }
+    .ozPlayer.failed .vError { display: flex; }
+    .ozPlayer .i-pause, .ozPlayer.playing .i-play, .ozPlayer .i-muted, .ozPlayer.muted .i-sound,
+    .ozPlayer .i-shrink, .ozPlayer.expanded .i-grow { display: none; }
+    .ozPlayer.playing .i-pause, .ozPlayer.muted .i-muted, .ozPlayer.expanded .i-shrink { display: block; }
+    .hero.sensitive:not(.revealed) .vBigPlay, .hero.sensitive:not(.revealed) .vTap { display: none; }
+
+    /* Own fullscreen (iPhone has no element fullscreen) */
+    .ozPlayer.expanded {
+      position: fixed; inset: 0; z-index: 1000; aspect-ratio: auto; width: 100vw; height: 100vh; height: 100dvh;
+      background: #000; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    }
+    .ozPlayer.expanded .vBackdrop { display: none; }
+    .ozPlayer.expanded .vBar { padding-bottom: calc(env(safe-area-inset-bottom) + 10px); }
+    .ozPlayer:fullscreen { aspect-ratio: auto; }
+    body.vLocked { overflow: hidden; }
+
     /* ===== META ===== */
     .meta { padding: 16px; }
 
@@ -692,7 +818,7 @@ export async function onRequest(context) {
         }, 1400);
       }
 
-      ['topOpenBtn', 'mainOpenBtn', 'floatOpenBtn'].forEach(function(btnId){
+      ['topOpenBtn', 'mainOpenBtn', 'floatOpenBtn', 'endOpenBtn'].forEach(function(btnId){
         var el = document.getElementById(btnId);
         if (el) el.addEventListener('click', smartOpen);
       });
@@ -705,6 +831,134 @@ export async function onRequest(context) {
           heroEl.classList.add('revealed');
         });
       }
+    })();
+  </script>
+  <script>
+    (function(){
+      var box = document.getElementById('heroEl');
+      if (!box || !box.classList.contains('ozPlayer')) return;
+      var v = box.querySelector('video');
+      var q = function(sel){ return box.querySelector(sel); };
+      var track = q('.vTrack'), fill = q('.vTrack .fill'), buf = q('.vTrack .buf'), knob = q('.vTrack .knob');
+      var mini = q('.vMini i'), time = q('.vTime'), flash = q('.vFlash');
+      var sensitive = box.getAttribute('data-sensitive') === '1';
+      var hideTimer = null, userPaused = false, scrubbing = false;
+
+      var PLAY = q('[data-v="toggle"] .i-play').outerHTML, PAUSE = q('[data-v="toggle"] .i-pause').outerHTML;
+      function cls(name, on){ box.classList.toggle(name, !!on); }
+      function fmt(t){ t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ':' + ('0' + (t % 60)).slice(-2); }
+      function showUI(){
+        cls('ui', true);
+        clearTimeout(hideTimer);
+        if (!v.paused) hideTimer = setTimeout(function(){ if (!scrubbing) cls('ui', false); }, 2600);
+      }
+      function pulse(svg){
+        flash.innerHTML = svg; flash.querySelector('svg').style.display = 'block';
+        flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
+      }
+      function play(withSound){
+        if (withSound) v.muted = false;
+        cls('started', true); cls('ended', false);
+        var p = v.play();
+        if (p && p.catch) p.catch(function(){ v.muted = true; cls('muted', true); v.play().catch(function(){}); });
+      }
+      function toggle(){
+        if (v.paused || v.ended) { userPaused = false; play(false); pulse(PLAY); }
+        else { userPaused = true; v.pause(); pulse(PAUSE); }
+        showUI();
+      }
+      function paint(){
+        var d = v.duration || 0, t = v.currentTime || 0, r = d ? t / d : 0;
+        fill.style.width = (r * 100) + '%'; knob.style.left = (r * 100) + '%'; mini.style.width = (r * 100) + '%';
+        time.textContent = d ? '-' + fmt(d - t) : fmt(t);
+        try { if (v.buffered.length && d) buf.style.width = (v.buffered.end(v.buffered.length - 1) / d * 100) + '%'; } catch (_) {}
+      }
+
+      cls('muted', v.muted);
+      var quietStart = false;
+      v.addEventListener('play', function(){ cls('playing', true); if (quietStart) { quietStart = false; cls('ui', false); } else showUI(); });
+      v.addEventListener('pause', function(){ cls('playing', false); cls('ui', true); clearTimeout(hideTimer); });
+      v.addEventListener('waiting', function(){ cls('loading', true); });
+      v.addEventListener('playing', function(){ cls('loading', false); });
+      v.addEventListener('canplay', function(){ cls('loading', false); });
+      v.addEventListener('timeupdate', paint);
+      v.addEventListener('progress', paint);
+      v.addEventListener('loadedmetadata', paint);
+      v.addEventListener('volumechange', function(){ cls('muted', v.muted); });
+      v.addEventListener('ended', function(){ cls('playing', false); cls('ended', true); });
+      v.addEventListener('error', function(){ cls('loading', false); cls('failed', true); });
+
+      q('.vBigPlay').addEventListener('click', function(e){ e.stopPropagation(); userPaused = false; play(true); });
+      q('.vTap').addEventListener('click', function(){
+        if (!box.classList.contains('started')) { userPaused = false; play(true); return; }
+        // Autoplaying without sound: the first tap turns the sound on (like the app).
+        if (!v.paused && v.muted && !box.classList.contains('touched')) { cls('touched', true); v.muted = false; showUI(); return; }
+        cls('touched', true);
+        // Touch: first tap shows the controls, second tap plays/pauses.
+        if (window.matchMedia('(hover: none)').matches && !box.classList.contains('ui') && !v.paused) { showUI(); return; }
+        toggle();
+      });
+      box.addEventListener('mousemove', function(){ if (box.classList.contains('started')) showUI(); });
+      q('[data-v="toggle"]').addEventListener('click', function(e){ e.stopPropagation(); toggle(); });
+      function toggleMute(e){ e.stopPropagation(); v.muted = !v.muted; if (!v.muted && v.paused) play(false); showUI(); }
+      q('[data-v="mute"]').addEventListener('click', toggleMute);
+      q('.vMute').addEventListener('click', toggleMute);
+      q('[data-v="replay"]').addEventListener('click', function(e){ e.stopPropagation(); v.currentTime = 0; userPaused = false; play(false); });
+
+      // Seek by tapping or dragging the bar
+      function seekTo(clientX){
+        var r = track.getBoundingClientRect(), d = v.duration || 0;
+        if (!d) return;
+        var x = Math.min(Math.max(0, clientX - r.left), r.width);
+        v.currentTime = x / r.width * d; paint();
+      }
+      track.addEventListener('pointerdown', function(e){
+        e.stopPropagation(); scrubbing = true; cls('scrubbing', true);
+        try { track.setPointerCapture(e.pointerId); } catch (_) {}
+        seekTo(e.clientX); showUI();
+      });
+      track.addEventListener('pointermove', function(e){ if (scrubbing) seekTo(e.clientX); });
+      function endScrub(){ if (!scrubbing) return; scrubbing = false; cls('scrubbing', false); showUI(); }
+      track.addEventListener('pointerup', endScrub);
+      track.addEventListener('pointercancel', endScrub);
+      track.addEventListener('click', function(e){ e.stopPropagation(); });
+
+      // Full screen: real fullscreen where the browser allows it, otherwise our own.
+      function setExpanded(on){
+        cls('expanded', on); document.body.classList.toggle('vLocked', on); showUI();
+      }
+      q('[data-v="expand"]').addEventListener('click', function(e){
+        e.stopPropagation();
+        var fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+        if (fsEl) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+        if (box.classList.contains('expanded')) { setExpanded(false); return; }
+        var req = box.requestFullscreen || box.webkitRequestFullscreen;
+        if (req && !/iPhone|iPod/.test(navigator.userAgent)) {
+          try { var r = req.call(box); if (r && r.catch) r.catch(function(){ setExpanded(true); }); return; } catch (_) {}
+        }
+        setExpanded(true);
+      });
+      function onFs(){ cls('expanded', !!(document.fullscreenElement || document.webkitFullscreenElement)); }
+      document.addEventListener('fullscreenchange', onFs);
+      document.addEventListener('webkitfullscreenchange', onFs);
+      document.addEventListener('keydown', function(e){
+        if (e.key === 'Escape' && box.classList.contains('expanded')) setExpanded(false);
+        if (e.key === ' ' && e.target === document.body && box.classList.contains('started')) { e.preventDefault(); toggle(); }
+      });
+
+      // Autoplay muted when in view, like the feed in the app (not for NSFW/spoilers).
+      if (!sensitive && 'IntersectionObserver' in window) {
+        new IntersectionObserver(function(entries){
+          var vis = entries[0].intersectionRatio >= 0.6;
+          if (vis && v.paused && !userPaused && !box.classList.contains('ended') && !box.classList.contains('failed')) {
+            v.muted = true; quietStart = true; play(false);
+          } else if (!vis && !v.paused && !box.classList.contains('expanded')) {
+            v.pause();
+          }
+        }, { threshold: [0, 0.6] }).observe(box);
+      }
+      var reveal = document.getElementById('revealBtn');
+      if (reveal) reveal.addEventListener('click', function(){ userPaused = false; play(true); });
     })();
   </script>
 </body>
@@ -817,13 +1071,43 @@ function renderHero(hero, mediaType, isNsfw, isSpoiler) {
       : "";
 
   if (hero.type === "video") {
-    // No preload/controls until revealed for sensitive content
+    // Own player (like the app) instead of Apple's built-in controls.
+    const I = {
+      play: `<svg class="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.8v14.4c0 .8.9 1.3 1.6.9l11.3-7.2c.6-.4.6-1.3 0-1.7L8.6 3.9C7.9 3.5 7 4 7 4.8z"/></svg>`,
+      pause: `<svg class="i-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="5.5" y="4" width="4.5" height="16" rx="1.4"/><rect x="14" y="4" width="4.5" height="16" rx="1.4"/></svg>`,
+      sound: `<svg class="i-sound" viewBox="0 0 24 24" fill="currentColor"><path d="M4 9.5v5c0 .6.4 1 1 1h3l4.3 3.6c.7.5 1.7.1 1.7-.8V5.7c0-.9-1-1.3-1.7-.8L8 8.5H5c-.6 0-1 .4-1 1z"/><path d="M17 8.5a5 5 0 0 1 0 7M19.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>`,
+      muted: `<svg class="i-muted" viewBox="0 0 24 24" fill="currentColor"><path d="M4 9.5v5c0 .6.4 1 1 1h3l4.3 3.6c.7.5 1.7.1 1.7-.8V5.7c0-.9-1-1.3-1.7-.8L8 8.5H5c-.6 0-1 .4-1 1z"/><path d="M17 9.5l5 5M22 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>`,
+      grow: `<svg class="i-grow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5"/></svg>`,
+      shrink: `<svg class="i-shrink" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10h-6V4M4 14h6v6M14 10l6.5-6.5M10 14l-6.5 6.5"/></svg>`,
+      replay: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg>`,
+      logo: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l10.5-6.5z"/></svg>`,
+    };
+    const poster = hero.poster ? escapeHtml(hero.poster) : "";
     return `
-      <div class="${heroClass}" id="heroEl">
-        <video controls playsinline webkit-playsinline preload="metadata"
-          ${hero.poster ? `poster="${escapeHtml(hero.poster)}"` : ""}
+      <div class="${heroClass} ozPlayer" id="heroEl" data-sensitive="${sensitive ? "1" : "0"}">
+        ${poster ? `<div class="vBackdrop" style="background-image:url('${poster}')"></div>` : ""}
+        <video playsinline webkit-playsinline muted preload="metadata"
+          ${poster ? `poster="${poster}"` : ""}
           src="${escapeHtml(hero.url)}"></video>
-        ${badge}
+        <div class="vScrim"></div>
+        <div class="vTap"></div>
+        <div class="vSpinner"></div>
+        <button class="vBigPlay" type="button" aria-label="Play video">${I.play}</button>
+        <div class="vFlash"></div>
+        <div class="vMini"><i></i></div>
+        <button class="vMute" type="button" aria-label="Sound on/off">${I.sound}${I.muted}</button>
+        <div class="vBar">
+          <button class="vBtn" type="button" data-v="toggle" aria-label="Play/pause">${I.play}${I.pause}</button>
+          <div class="vTrack" aria-label="Seek"><div class="rail"></div><div class="buf"></div><div class="fill"></div><div class="knob"></div></div>
+          <span class="vTime">0:00</span>
+          <button class="vBtn" type="button" data-v="mute" aria-label="Sound on/off">${I.sound}${I.muted}</button>
+          <button class="vBtn" type="button" data-v="expand" aria-label="Full screen">${I.grow}${I.shrink}</button>
+        </div>
+        <div class="vEnd">
+          <button class="vEndBtn" type="button" data-v="replay"><span class="ring">${I.replay}</span>Replay</button>
+          <a class="vEndBtn accent" href="#" id="endOpenBtn"><span class="ring">${I.logo}</span>Open in app</a>
+        </div>
+        <div class="vError">This video can't be played here<span>Open it in the Ozvion app instead.</span></div>
         ${overlay}
       </div>`;
   }
