@@ -2,18 +2,41 @@
   "applinks": {
     "details": [
       {
-        "appIDs": ["83KH345X66.Sam.Ozvion"],
+        "appIDs": [
+          "83KH345X66.Sam.Ozvion"
+        ],
         "components": [
-          { "/": "/p/*", "comment": "Posts" },
-          { "/": "/o/*", "comment": "Communities" },
-          { "/": "/u/*", "comment": "Profiles" },
-          { "/": "/invite/*", "comment": "Invites" },
-          { "/": "/c/invite/*", "comment": "Community invites" }
+          {
+            "/": "/p/*",
+            "comment": "Posts"
+          },
+          {
+            "/": "/o/*",
+            "comment": "Communities"
+          },
+          {
+            "/": "/u/*",
+            "comment": "Profiles"
+          },
+          {
+            "/": "/t/*",
+            "comment": "Hashtags"
+          },
+          {
+            "/": "/invite/*",
+            "comment": "Invites"
+          },
+          {
+            "/": "/c/invite/*",
+            "comment": "Community invites"
+          }
         ]
       }
     ]
   },
   "webcredentials": {
-    "apps": ["83KH345X66.Sam.Ozvion"]
+    "apps": [
+      "83KH345X66.Sam.Ozvion"
+    ]
   }
 }

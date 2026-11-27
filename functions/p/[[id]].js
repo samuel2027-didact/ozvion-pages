@@ -632,6 +632,8 @@ export async function onRequest(context) {
       letter-spacing: -0.02em;
       margin-bottom: 8px;
     }
+    .postBody .rt { color: var(--accent-soft); font-weight: 700; text-decoration: none; }
+    .postBody .rt:hover { text-decoration: underline; }
     .postBody {
       color: var(--text-secondary);
       font-size: 14.5px;
@@ -857,7 +859,7 @@ export async function onRequest(context) {
         </div>
 
         <h1 class="postTitle">${escapeHtml(title)}</h1>
-        ${post.body ? `<p class="postBody">${escapeHtml(stripAndTrim(String(post.body), 400))}</p>` : ""}
+        ${post.body ? `<p class="postBody">${linkify(escapeHtml(stripAndTrim(String(post.body), 400)))}</p>` : ""}
 
         ${
           isNsfw || isSpoiler || post.link_url
@@ -1481,6 +1483,19 @@ function joinUrl(base, path) {
 
 function svgDataUri(svg) {
   return `data:image/svg+xml,${svg.replace(/#/g, "%23").replace(/"/g, "'")}`;
+}
+
+// #tags → /t/<tag>, @names → /u/<name>. Input must already be HTML-escaped.
+function linkify(escaped) {
+  return String(escaped)
+    .replace(/(^|[^\p{L}\p{N}_&\/;])#([\p{L}\p{N}_]{2,50})/gu, (m, pre, tag) =>
+      /\p{L}/u.test(tag) ? `${pre}<a class="rt" href="/t/${encodeURIComponent(tag.toLowerCase())}">#${tag}</a>` : m)
+    .replace(/(^|[^\p{L}\p{N}_.@\/])@([A-Za-z0-9_.]{1,30})/gu, (m, pre, name) => {
+      const clean = name.replace(/\.+$/, "");
+      if (!clean) return m;
+      const rest = name.slice(clean.length);
+      return `${pre}<a class="rt" href="/u/${encodeURIComponent(clean)}">@${clean}</a>${rest}`;
+    });
 }
 
 function escapeHtml(str) {

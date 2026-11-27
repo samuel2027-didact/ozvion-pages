@@ -64,7 +64,7 @@ export async function onRequest(context) {
           <div class="sideCard">
             <div class="sideBody">
               <div class="sideTitle">About ${esc(handle)}</div>
-              ${about ? `<p class="about">${esc(trim(about, 400))}</p>` : ""}
+              ${about ? `<p class="about">${linkify(esc(trim(about, 400)))}</p>` : ""}
               ${statBlock([
                 [fmt(members), plural(members, "Member", "Members")],
                 postCount !== null && [fmt(postCount), plural(postCount, "Post", "Posts")],
@@ -347,6 +347,19 @@ function plain(msg, status) {
   return new Response(msg, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }
 
+// #tags → /t/<tag>, @names → /u/<name>. Input must already be HTML-escaped.
+function linkify(escaped) {
+  return String(escaped)
+    .replace(/(^|[^\p{L}\p{N}_&\/;])#([\p{L}\p{N}_]{2,50})/gu, (m, pre, tag) =>
+      /\p{L}/u.test(tag) ? `${pre}<a class="rt" href="/t/${encodeURIComponent(tag.toLowerCase())}">#${tag}</a>` : m)
+    .replace(/(^|[^\p{L}\p{N}_.@\/])@([A-Za-z0-9_.]{1,30})/gu, (m, pre, name) => {
+      const clean = name.replace(/\.+$/, "");
+      if (!clean) return m;
+      const rest = name.slice(clean.length);
+      return `${pre}<a class="rt" href="/u/${encodeURIComponent(clean)}">@${clean}</a>${rest}`;
+    });
+}
+
 function safe(v) { return v === null || v === undefined ? "" : String(v).trim(); }
 // media_url holds one link, a comma list ("a,b") or a JSON array ('["a","b"]').
 function mediaList(v) {
@@ -396,6 +409,10 @@ html{background:var(--bg)}
 body{font-family:var(--font);color:var(--text);-webkit-font-smoothing:antialiased;min-height:100vh;
 background:radial-gradient(ellipse 760px 420px at 50% -8%,rgba(36,89,245,.10),transparent 65%),var(--bg)}
 a{color:inherit}
+.rt{color:var(--accent-soft);font-weight:700;text-decoration:none}
+.rt:hover{text-decoration:underline}
+.avatarLg.tagIcon{display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:900;color:#fff;border-radius:24px;
+background:linear-gradient(135deg,var(--accent),var(--accent-soft))}
 svg{display:block}
 .wrap{max-width:640px;margin:0 auto;padding:0 16px}
 
@@ -540,7 +557,8 @@ display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrin
   .banner{height:220px}
   .head{display:flex;align-items:flex-end;gap:20px;padding:0 28px 24px}
   .avatarLg{width:120px;height:120px;margin-top:-56px;flex-shrink:0;border-width:5px}
-  .commIcon{border-radius:30px}
+  .commIcon,.avatarLg.tagIcon{border-radius:30px}
+  .avatarLg.tagIcon{font-size:58px}
   .head h1{margin-top:0;font-size:32px}
   .head .names{flex:1;padding-bottom:2px}
   .sub{font-size:15px}
