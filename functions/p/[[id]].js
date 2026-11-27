@@ -25,7 +25,8 @@ export async function onRequest(context) {
   const appScheme = String(env.APP_SCHEME || "ozvion");
   const appName = String(env.APP_NAME || "Ozvion");
 
-  const appIconUrl = String(env.APP_ICON_URL || `${siteUrl}/app-icon.png`);
+  // APP_ICON_URL staat in Cloudflare op "NVT": alleen een echte https-link telt.
+  const appIconUrl = /^https:\/\//i.test(String(env.APP_ICON_URL || "")) ? String(env.APP_ICON_URL) : `${siteUrl}/app-icon.png`;
   const iosAppId = String(env.IOS_APP_ID || "");
   // Alleen echte links (eerder stond hier "NVT", wat /p/NVT opleverde).
   const httpsOnly = (v) => (/^https:\/\//i.test(String(v || "")) ? String(v) : "");

@@ -95,7 +95,8 @@ function config(env) {
     siteUrl,
     webUrl: String(env.WEB_URL || "https://ozvion.com").replace(/\/$/, ""),
     appScheme: String(env.APP_SCHEME || "ozvion"),
-    appIcon: String(env.APP_ICON_URL || `${siteUrl}/app-icon.png`),
+    // APP_ICON_URL is "NVT" in Cloudflare: only accept a real https link.
+    appIcon: httpsOnly(env.APP_ICON_URL) || `${siteUrl}/app-icon.png`,
     storeUrl: httpsOnly(env.IOS_APP_STORE_URL) || httpsOnly(env.ANDROID_PLAY_STORE_URL),
     logoFallback: svgUri(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='#2459F5'/><path d='M45 18 25 31l7 2v8l5-4 7 6z' fill='white'/></svg>`),
     personFallback: svgUri(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='32' fill='#1C2836'/><circle cx='32' cy='25' r='11' fill='#6B7A8F'/><path d='M12 56c3-12 12-17 20-17s17 5 20 17z' fill='#6B7A8F'/></svg>`),
