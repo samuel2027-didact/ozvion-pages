@@ -10,8 +10,9 @@ export async function onRequest(context) {
 
   // Reddit-style post link: /o/<community>/p/<post-id>/<title> → the post page.
   if (parts.length >= 3 && String(parts[1]).toLowerCase() === "p") {
-    const postId = String(parts[2] || "").toLowerCase();
-    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(postId)) {
+    const postId = String(parts[2] || "");
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(postId)
+        || /^[0-9A-Za-z]{1,11}$/.test(postId)) {
       return Response.redirect(`${cfg.siteUrl}/p/${postId}`, 302);
     }
   }

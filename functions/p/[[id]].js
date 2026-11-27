@@ -6,10 +6,13 @@ export async function onRequest(context) {
   // ---------- Input ----------
   // [[id]] vangt ook /p/<id>/<titel> op: dan is params.id een array.
   const rawId = Array.isArray(params?.id) ? params.id[0] : params?.id;
-  const id = String(rawId || "").trim().toLowerCase();
-  // Alleen een echte UUID: voorkomt dat iemand eigen filters in de
-  // Supabase-query smokkelt (deze functie gebruikt de service-role key).
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) {
+  const rawStr = String(rawId || "").trim();
+  // Only a real UUID or a short code (base62, max 11): nothing else may reach
+  // the Supabase query (this function uses the service-role key).
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawStr);
+  const isCode = !isUuid && /^[0-9A-Za-z]{1,11}$/.test(rawStr);
+  const id = isUuid ? rawStr.toLowerCase() : rawStr;
+  if (!isUuid && !isCode) {
     return notFoundPage(String(env.APP_NAME || "Ozvion"), String(env.SITE_URL || "https://ozvion.app"), String(env.WEB_URL || "https://ozvion.com"));
   }
 
@@ -33,20 +36,38 @@ export async function onRequest(context) {
   const iosStoreUrl = httpsOnly(env.IOS_APP_STORE_URL);
   const androidStoreUrl = httpsOnly(env.ANDROID_PLAY_STORE_URL);
 
-  const pageUrl = new URL(request.url).toString();
-  const deepLink = `${appScheme}://p/${encodeURIComponent(id)}`;
 
   // ---------- Fetch Post ----------
-  const post = await fetchOne({
+  const postColumns =
+    "id,title,body,thumbnail_url,media_url,media_type,is_nsfw,is_spoiler,link_url,created_at,user_id,community_id";
+  // Door moderatie verwijderde posts niet publiek tonen.
+  let post = await fetchOne({
     supabaseUrl,
     serviceRoleKey,
     table: "posts",
-    // Door moderatie verwijderde posts niet publiek tonen.
-    filter: `id=eq.${id}&visibility=eq.public`,
-    select:
-      "id,title,body,thumbnail_url,media_url,media_type,is_nsfw,is_spoiler,link_url,created_at,user_id,community_id",
+    filter: `${isUuid ? `id=eq.${id}` : `short_code=eq.${id}`}&visibility=eq.public`,
+    select: `${postColumns},short_code`,
   });
+  // Old database without short_code yet: old UUID links keep working.
+  if (!post && isUuid) {
+    post = await fetchOne({
+      supabaseUrl, serviceRoleKey, table: "posts",
+      filter: `id=eq.${id}&visibility=eq.public`, select: postColumns,
+    });
+  }
   if (!post) return notFoundPage(appName, siteUrl, webUrl);
+
+  // ---------- Readable URL: /p/<code>/<title-slug> ----------
+  const shortCode = safeText(post.short_code);
+  const slug = slugify(post.title);
+  const canonicalPath = shortCode ? `/p/${shortCode}${slug ? `/${slug}` : ""}` : `/p/${post.id}`;
+  let requestPath = new URL(request.url).pathname.replace(/\/+$/, "");
+  try { requestPath = decodeURIComponent(requestPath); } catch {}
+  if (shortCode && requestPath !== canonicalPath) {
+    return Response.redirect(`${siteUrl}${canonicalPath}`, 301);
+  }
+  const pageUrl = `${siteUrl}${canonicalPath}`;
+  const deepLink = `${appScheme}://p/${encodeURIComponent(post.id)}`;
 
   // ---------- Fetch Profile + Community ----------
   const profile = post.user_id
@@ -146,6 +167,7 @@ export async function onRequest(context) {
   <meta property="og:title" content="${escapeHtml(title)}" />
   <meta property="og:description" content="${escapeHtml(description)}" />
   <meta property="og:image" content="${escapeHtml(ogImage)}" />
+  <link rel="canonical" href="${escapeHtml(pageUrl)}" />
   <meta property="og:url" content="${escapeHtml(pageUrl)}" />
   <meta property="og:type" content="article" />
   <meta property="og:site_name" content="${escapeHtml(appName)} — The Aviation Community" />${videoMeta}
@@ -1309,6 +1331,17 @@ function notFoundPage(appName, siteUrl, webUrl) {
     status: 404,
     headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
   });
+}
+
+/** "My first 777 at Polderbaan!" → "my-first-777-at-polderbaan" */
+function slugify(t) {
+  return String(t || "")
+    .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60)
+    .replace(/-+$/g, "");
 }
 
 async function fetchOne({ supabaseUrl, serviceRoleKey, table, filter, select }) {
