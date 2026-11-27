@@ -4,8 +4,14 @@ export async function onRequest(context) {
   const { params, env, request } = context;
 
   // ---------- Input ----------
-  const id = String(params?.id || "").trim();
-  if (!id) return text("Missing post id", 400);
+  // [[id]] vangt ook /p/<id>/<titel> op: dan is params.id een array.
+  const rawId = Array.isArray(params?.id) ? params.id[0] : params?.id;
+  const id = String(rawId || "").trim().toLowerCase();
+  // Alleen een echte UUID: voorkomt dat iemand eigen filters in de
+  // Supabase-query smokkelt (deze functie gebruikt de service-role key).
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) {
+    return notFoundPage(String(env.APP_NAME || "Ozvion"), String(env.SITE_URL || "https://ozvion.app"), String(env.WEB_URL || "https://ozvion.com"));
+  }
 
   const supabaseUrl = String(env.SUPABASE_URL || "").replace(/\/$/, "");
   const serviceRoleKey = String(env.SUPABASE_SERVICE_ROLE_KEY || "");
@@ -21,8 +27,10 @@ export async function onRequest(context) {
 
   const appIconUrl = String(env.APP_ICON_URL || `${siteUrl}/app-icon.png`);
   const iosAppId = String(env.IOS_APP_ID || "");
-  const iosStoreUrl = String(env.IOS_APP_STORE_URL || "");
-  const androidStoreUrl = String(env.ANDROID_PLAY_STORE_URL || "");
+  // Alleen echte links (eerder stond hier "NVT", wat /p/NVT opleverde).
+  const httpsOnly = (v) => (/^https:\/\//i.test(String(v || "")) ? String(v) : "");
+  const iosStoreUrl = httpsOnly(env.IOS_APP_STORE_URL);
+  const androidStoreUrl = httpsOnly(env.ANDROID_PLAY_STORE_URL);
 
   const pageUrl = new URL(request.url).toString();
   const deepLink = `${appScheme}://p/${encodeURIComponent(id)}`;
@@ -32,7 +40,8 @@ export async function onRequest(context) {
     supabaseUrl,
     serviceRoleKey,
     table: "posts",
-    filter: `id=eq.${id}`,
+    // Door moderatie verwijderde posts niet publiek tonen.
+    filter: `id=eq.${id}&visibility=eq.public`,
     select:
       "id,title,body,thumbnail_url,media_url,media_type,is_nsfw,is_spoiler,link_url,created_at,user_id,community_id",
   });
@@ -536,7 +545,7 @@ export async function onRequest(context) {
         </div>
       </div>
       <div class="topRight">
-        <a class="btn btn-primary" href="#" id="topOpenBtn">Get the App</a>
+        <a class="btn btn-primary" href="#" id="topOpenBtn">Open app</a>
         <button class="topClose" id="bannerClose" aria-label="Close banner">✕</button>
       </div>
     </div>
@@ -600,7 +609,7 @@ export async function onRequest(context) {
         ${
           storeUrl
             ? `<a class="ctaStore" href="${escapeHtml(storeUrl)}" rel="noopener">Don't have the app? Download it free →</a>`
-            : ""
+            : `<div class="ctaStore" id="comingSoon">Coming soon to the App Store</div>`
         }
       </div>
 
@@ -662,8 +671,18 @@ export async function onRequest(context) {
         setTimeout(function() {
           document.removeEventListener('visibilitychange', onHide);
           // Still visible after 1.4s → app not installed → go to store
-          if (!fellBack && !document.hidden && STORE_URL) {
-            window.location.href = STORE_URL;
+          if (!fellBack && !document.hidden) {
+            if (STORE_URL) {
+              window.location.href = STORE_URL;
+            } else {
+              // No App Store link yet: point people to the notice instead of doing nothing.
+              var cs = document.getElementById('comingSoon');
+              if (cs) {
+                cs.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                cs.style.transition = 'color .3s';
+                cs.style.color = '#FF7A3C';
+              }
+            }
           }
         }, 1400);
       }
