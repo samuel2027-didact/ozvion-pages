@@ -691,8 +691,11 @@ function renderDetail() {
   const col = $("#detailCol");
   const it = selItem();
   if (!it) {
-    col.innerHTML = `<div class="empty"><div><div class="ic" style="background:${alpha(COLORS.accent,.12)};color:${COLORS.accent2 || COLORS.accent}">${icon("shield")}</div>
-      <h4>Pick a report</h4><p>Choose an item on the left, or press <kbd>J</kbd> to start at the top.</p></div></div>`;
+    col.innerHTML = !S.loading && !S.items.length
+      ? `<div class="empty"><div><div class="ic" style="color:var(--faint)">${icon("inbox")}</div>
+          <h4>Nothing selected</h4><p>${S.view === "open" ? "When someone reports a post, comment, profile or message, it shows up here with everything you need to decide." : "Pick a filter on the left to look back at closed reports."}</p></div></div>`
+      : `<div class="empty"><div><div class="ic" style="background:${alpha(COLORS.accent,.12)};color:${COLORS.accent}">${icon("shield")}</div>
+          <h4>Pick a report</h4><p>Choose an item on the left, or press <kbd>J</kbd> to start at the top.</p></div></div>`;
     return;
   }
   const k = kindOf(it.content_type);
