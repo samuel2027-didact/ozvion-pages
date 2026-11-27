@@ -157,13 +157,15 @@ const ICON = {
   play: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l10.5-6.5z"/></svg>`,
   calendar: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>`,
   close: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>`,
+  stack: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="7.5" y="7.5" width="12" height="12" rx="2.5"/><path d="M4.5 15.5v-9a2 2 0 0 1 2-2h9"/></svg>`,
   arrow: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`,
 };
 
 function postTile(p) {
   const sensitive = p.is_nsfw || p.is_spoiler;
   const isVideo = p.media_type === "video";
-  const img = http(p.thumbnail_url) || (p.media_type === "image" ? http(String(p.media_url || "").split(",")[0]) : "");
+  const photos = p.media_type === "image" ? mediaList(p.media_url) : [];
+  const img = http(p.thumbnail_url) || photos[0] || "";
   const title = trim(safe(p.title), 80) || "Untitled post";
   const media = img
     ? `<div class="thumb${sensitive ? " blur" : ""}" style="background-image:url('${esc(img)}')"></div>`
@@ -172,6 +174,7 @@ function postTile(p) {
     <div class="thumbWrap">
       ${media}
       ${isVideo ? `<span class="playDot" aria-label="Video">${ICON.play}</span>` : ""}
+      ${photos.length > 1 ? `<span class="playDot" aria-label="${photos.length} photos">${ICON.stack}</span>` : ""}
       ${sensitive ? `<span class="warnTag">${p.is_nsfw ? "NSFW" : "Spoiler"}</span>` : ""}
     </div>
     <div class="tileBody">
@@ -326,7 +329,12 @@ function page(cfg, { title, description, image, url, deepLink, ogType, body }) {
 </body>
 </html>`;
   return new Response(html, {
-    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=60" },
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "public, max-age=60",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "strict-origin-when-cross-origin",
+    },
   });
 }
 
@@ -347,6 +355,17 @@ function plain(msg, status) {
 }
 
 function safe(v) { return v === null || v === undefined ? "" : String(v).trim(); }
+// media_url holds one link, a comma list ("a,b") or a JSON array ('["a","b"]').
+function mediaList(v) {
+  const s = safe(v);
+  if (!s) return [];
+  let list = null;
+  if (s.startsWith("[")) {
+    try { const j = JSON.parse(s); if (Array.isArray(j)) list = j.map(safe); } catch (_) {}
+  }
+  if (!list) list = s.split(",").map((x) => x.trim());
+  return list.filter((x) => /^https?:\/\//.test(x));
+}
 function http(v) { const s = safe(v); return /^https?:\/\//.test(s) ? s : ""; }
 function trim(s, n) { s = safe(s).replace(/\s+/g, " "); return s.length <= n ? s : s.slice(0, n - 1).trimEnd() + "…"; }
 function esc(s) {

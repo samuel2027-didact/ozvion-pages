@@ -531,7 +531,35 @@ export async function onRequest(context) {
 
     /* ===== PHOTO + LIGHTBOX ===== */
     .ozPhoto { cursor: zoom-in; -webkit-tap-highlight-color: transparent; }
-    .ozPhoto img.heroMedia { position: relative; z-index: 1; object-fit: contain; }
+    .gTrack {
+      position: absolute; inset: 0; z-index: 1; display: flex; overflow-x: auto; overflow-y: hidden;
+      scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain;
+    }
+    .gTrack::-webkit-scrollbar { display: none; }
+    .gSlide { flex: 0 0 100%; height: 100%; scroll-snap-align: center; scroll-snap-stop: always; }
+    .ozPhoto .gSlide img.heroMedia { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .hero.sensitive:not(.revealed) .gTrack { overflow: hidden; }
+    .hero.sensitive .gSlide img.heroMedia { filter: blur(34px) brightness(0.55); transform: scale(1.1); }
+    .hero.sensitive.revealed .gSlide img.heroMedia { filter: none; transform: none; }
+    .gCount {
+      position: absolute; top: 10px; right: 10px; z-index: 2; padding: 4px 10px; border-radius: 999px;
+      font-size: 12px; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums;
+      background: rgba(0,0,0,0.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    }
+    .gDots { position: absolute; left: 0; right: 0; bottom: 12px; z-index: 2; display: flex; justify-content: center; gap: 6px; pointer-events: none; }
+    .gDots i { width: 6px; height: 6px; border-radius: 999px; background: rgba(255,255,255,0.45); transition: all .2s ease; }
+    .gDots i.on { width: 16px; background: #fff; }
+    .gNav {
+      position: absolute; top: 50%; z-index: 2; width: 36px; height: 36px; margin-top: -18px; border-radius: 999px;
+      appearance: none; border: 1px solid rgba(255,255,255,0.18); cursor: pointer; color: #fff;
+      background: rgba(0,0,0,0.5); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      display: none; align-items: center; justify-content: center; transition: opacity .2s ease;
+    }
+    .gNav svg { width: 16px; height: 16px; display: block; }
+    .gPrev { left: 12px; } .gNext { right: 12px; }
+    .gNav[disabled] { opacity: 0; pointer-events: none; }
+    @media (hover: hover) { .ozGallery .gNav { display: flex; } }
+    .hero.sensitive:not(.revealed) .gNav, .hero.sensitive:not(.revealed) .gDots, .hero.sensitive:not(.revealed) .gCount { display: none; }
     .pZoom {
       position: absolute; right: 10px; bottom: 10px; z-index: 2; width: 32px; height: 32px; border-radius: 999px;
       display: flex; align-items: center; justify-content: center; color: #fff;
@@ -547,13 +575,23 @@ export async function onRequest(context) {
       opacity: 0; transition: opacity .22s ease; -webkit-tap-highlight-color: transparent;
     }
     .lb.open { opacity: 1; }
-    .lbScroll { position: absolute; inset: 0; overflow: auto; -webkit-overflow-scrolling: touch; display: flex; }
+    .lbTrack {
+      position: absolute; inset: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory;
+      scrollbar-width: none; overscroll-behavior: contain;
+    }
+    .lbTrack::-webkit-scrollbar { display: none; }
+    .lb.zoomed .lbTrack { overflow: hidden; }
+    .lbScroll { flex: 0 0 100%; height: 100%; overflow: auto; -webkit-overflow-scrolling: touch; display: flex; scroll-snap-align: center; scroll-snap-stop: always; }
+    .lbCount {
+      position: absolute; top: calc(env(safe-area-inset-top) + 20px); left: 0; right: 0; z-index: 1; text-align: center;
+      font-size: 13px; font-weight: 800; color: rgba(255,255,255,0.85); pointer-events: none; font-variant-numeric: tabular-nums;
+    }
     .lbScroll img {
       margin: auto; max-width: 100%; max-height: 100%; object-fit: contain; display: block;
       transform: scale(.96); transition: transform .25s cubic-bezier(.16,1,.3,1); cursor: zoom-in;
     }
     .lb.open .lbScroll img { transform: none; }
-    .lb.zoomed .lbScroll img { max-width: none; max-height: none; width: 250%; cursor: zoom-out; }
+    .lbScroll.zoomed img { max-width: none; max-height: none; width: 250%; cursor: zoom-out; }
     .lbClose {
       position: absolute; top: calc(env(safe-area-inset-top) + 12px); left: 12px; z-index: 2;
       appearance: none; border: 0; width: 40px; height: 40px; border-radius: 999px; cursor: pointer; color: #fff;
@@ -681,9 +719,10 @@ export async function onRequest(context) {
       backdrop-filter: blur(18px) saturate(1.3);
       -webkit-backdrop-filter: blur(18px) saturate(1.3);
       border-top: 1px solid var(--border);
-      animation: floatUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
-      animation-delay: 0.5s;
+      transform: translateY(110%); opacity: 0; pointer-events: none;
+      transition: transform .35s cubic-bezier(0.16, 1, 0.3, 1), opacity .25s ease;
     }
+    .floatingBar.show { transform: none; opacity: 1; pointer-events: auto; }
     @keyframes floatUp {
       from { opacity: 0; transform: translateY(100%); }
       to   { opacity: 1; transform: translateY(0); }
@@ -954,6 +993,16 @@ export async function onRequest(context) {
         if (el) el.addEventListener('click', smartOpen);
       });
 
+      // --- Floating bar: only once the main button has scrolled out of view ---
+      var fbar = document.getElementById('floatingBar');
+      var mainCta = document.getElementById('mainOpenBtn');
+      if (fbar && mainCta && 'IntersectionObserver' in window) {
+        new IntersectionObserver(function(entries){
+          var en = entries[0];
+          fbar.classList.toggle('show', !en.isIntersecting && en.boundingClientRect.top < 0);
+        }).observe(mainCta);
+      } else if (fbar) { fbar.classList.add('show'); }
+
       // --- NSFW / spoiler reveal ---
       var revealBtn = document.getElementById('revealBtn');
       var heroEl = document.getElementById('heroEl');
@@ -1112,44 +1161,95 @@ export async function onRequest(context) {
     (function(){
       var box = document.getElementById('heroEl');
       if (!box || !box.classList.contains('ozPhoto')) return;
-      var src = box.querySelector('img.heroMedia').getAttribute('src');
+      var track = box.querySelector('.gTrack');
+      var srcs = Array.prototype.map.call(box.querySelectorAll('.gSlide img'), function(i){ return i.getAttribute('src'); });
+      var n = srcs.length, idx = 0;
+      var backdrop = box.querySelector('.vBackdrop'), now = box.querySelector('.gNow');
+      var dots = box.querySelectorAll('.gDots i'), prev = box.querySelector('.gPrev'), next = box.querySelector('.gNext');
+      function locked(){ return box.classList.contains('sensitive') && !box.classList.contains('revealed'); }
+
+      // ----- In-post gallery -----
+      function setIdx(i){
+        idx = i;
+        if (now) now.textContent = i + 1;
+        Array.prototype.forEach.call(dots, function(d, k){ d.classList.toggle('on', k === i); });
+        if (prev) prev.disabled = i === 0;
+        if (next) next.disabled = i === n - 1;
+        if (backdrop) backdrop.style.backgroundImage = "url('" + srcs[i].replace(/'/g, "%27") + "')";
+      }
+      function go(i){ track.scrollTo({ left: i * track.clientWidth, behavior: 'smooth' }); }
+      if (n > 1) {
+        var t = null;
+        track.addEventListener('scroll', function(){
+          clearTimeout(t);
+          t = setTimeout(function(){ setIdx(Math.round(track.scrollLeft / Math.max(1, track.clientWidth))); }, 60);
+        }, { passive: true });
+        prev.addEventListener('click', function(e){ e.stopPropagation(); go(Math.max(0, idx - 1)); });
+        next.addEventListener('click', function(e){ e.stopPropagation(); go(Math.min(n - 1, idx + 1)); });
+        setIdx(0);
+      }
+
+      // ----- Lightbox -----
       var lb = null, lastTap = 0;
       function close(){
         if (!lb) return;
         lb.classList.remove('open'); document.body.classList.remove('vLocked');
         var el = lb; lb = null; setTimeout(function(){ el.remove(); }, 220);
+        document.removeEventListener('keydown', keys);
       }
-      function open(){
-        if (box.classList.contains('sensitive') && !box.classList.contains('revealed')) return;
+      function keys(e){
+        if (!lb) return;
+        var lt = lb.querySelector('.lbTrack');
+        if (e.key === 'Escape') close();
+        if (e.key === 'ArrowRight') lt.scrollBy({ left: lt.clientWidth, behavior: 'smooth' });
+        if (e.key === 'ArrowLeft') lt.scrollBy({ left: -lt.clientWidth, behavior: 'smooth' });
+      }
+      function open(start){
+        if (locked()) return;
         lb = document.createElement('div');
         lb.className = 'lb';
-        lb.innerHTML = '<div class="lbScroll"><img alt="Post media" /></div>' +
+        var html = '<div class="lbTrack">';
+        srcs.forEach(function(){ html += '<div class="lbScroll"><img alt="Photo" /></div>'; });
+        html += '</div>' + (n > 1 ? '<div class="lbCount"><span>' + (start + 1) + '</span>/' + n + '</div>' : '') +
           '<button class="lbClose" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>' +
           '<div class="lbHint">Double-tap to zoom</div>';
-        lb.querySelector('img').src = src;
+        lb.innerHTML = html;
+        var imgs = lb.querySelectorAll('.lbScroll img');
+        srcs.forEach(function(s, i){ imgs[i].src = s; });
         document.body.appendChild(lb); document.body.classList.add('vLocked');
-        requestAnimationFrame(function(){ lb.classList.add('open'); });
-        var scroller = lb.querySelector('.lbScroll'), img = lb.querySelector('img');
+        var lt = lb.querySelector('.lbTrack'), cnt = lb.querySelector('.lbCount span');
+        lt.scrollLeft = start * lt.clientWidth;
+        requestAnimationFrame(function(){ lt.scrollLeft = start * lt.clientWidth; lb.classList.add('open'); });
+        lt.addEventListener('scroll', function(){ if (cnt) cnt.textContent = Math.round(lt.scrollLeft / Math.max(1, lt.clientWidth)) + 1; }, { passive: true });
         lb.querySelector('.lbClose').addEventListener('click', function(e){ e.stopPropagation(); close(); });
-        scroller.addEventListener('click', function(e){
-          var now = Date.now();
-          if (e.target === img && now - lastTap < 320) {
+        lt.addEventListener('click', function(e){
+          var stamp = Date.now(), img = e.target.tagName === 'IMG' ? e.target : null;
+          if (img && stamp - lastTap < 320) {
             // Double tap / double click: zoom in on that spot, or back out.
-            var r = img.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
-            var z = lb.classList.toggle('zoomed');
+            var sc = img.parentNode, r = img.getBoundingClientRect();
+            var fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
+            var z = sc.classList.toggle('zoomed');
+            lb.classList.toggle('zoomed', z);
             if (z) requestAnimationFrame(function(){
-              scroller.scrollLeft = fx * scroller.scrollWidth - scroller.clientWidth / 2;
-              scroller.scrollTop = fy * scroller.scrollHeight - scroller.clientHeight / 2;
+              sc.scrollLeft = fx * sc.scrollWidth - sc.clientWidth / 2;
+              sc.scrollTop = fy * sc.scrollHeight - sc.clientHeight / 2;
             });
             lastTap = 0; return;
           }
-          lastTap = now;
-          if (e.target !== img) setTimeout(function(){ if (lastTap === now && lb && !lb.classList.contains('zoomed')) close(); }, 330);
+          lastTap = stamp;
+          if (!img) setTimeout(function(){ if (lastTap === stamp && lb && !lb.classList.contains('zoomed')) close(); }, 330);
         });
+        document.addEventListener('keydown', keys);
       }
-      box.addEventListener('click', function(e){ if (e.target.closest('.revealBtn')) return; open(); });
-      box.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
-      document.addEventListener('keydown', function(e){ if (e.key === 'Escape') close(); });
+      box.addEventListener('click', function(e){
+        if (e.target.closest('.revealBtn') || e.target.closest('.gNav')) return;
+        open(idx);
+      });
+      box.addEventListener('keydown', function(e){
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(idx); }
+        if (n > 1 && e.key === 'ArrowRight') go(Math.min(n - 1, idx + 1));
+        if (n > 1 && e.key === 'ArrowLeft') go(Math.max(0, idx - 1));
+      });
     })();
   </script>
 </body>
@@ -1159,6 +1259,8 @@ export async function onRequest(context) {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "public, max-age=60",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "strict-origin-when-cross-origin",
     },
   });
 }
@@ -1180,6 +1282,8 @@ function notFoundPage(appName, siteUrl, webUrl) {
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#0E141D" />
   <title>Post not found — ${escapeHtml(appName)}</title>
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: #0E141D; color: #F2F5F9; min-height: 100vh; margin: 0;
@@ -1193,9 +1297,10 @@ function notFoundPage(appName, siteUrl, webUrl) {
   </style>
 </head>
 <body>
+  <img src="/app-icon.png" alt="${escapeHtml(appName)}" style="width:64px;height:64px;border-radius:16px;box-shadow:0 10px 30px rgba(36,89,245,.35)" />
   <h1>This post is no longer available</h1>
   <p>It may have been removed by its author. Discover more aviation content on ${escapeHtml(appName)}.</p>
-  <a href="${escapeHtml(webUrl || siteUrl)}">Visit ${escapeHtml(appName)}</a>
+  <a href="${escapeHtml(siteUrl)}">Visit ${escapeHtml(appName)}</a>
 </body>
 </html>`;
   return new Response(html, {
@@ -1235,7 +1340,7 @@ function pickHero(post, siteUrl) {
     return { type: "video", url: mediaUrl, poster: thumbUrl || "" };
   }
   if (mediaType === "image" && mediaUrl) {
-    return { type: "image", url: mediaUrl, poster: mediaUrl };
+    return { type: "image", url: mediaUrl, poster: mediaUrl, images: mediaList(post.media_url) };
   }
   if (thumbUrl) return { type: "image", url: thumbUrl, poster: thumbUrl };
 
@@ -1302,11 +1407,21 @@ function renderHero(hero, mediaType, isNsfw, isSpoiler) {
         ${overlay}
       </div>`;
   }
-  const src = escapeHtml(hero.url);
+  const images = (hero.images && hero.images.length ? hero.images : [hero.url]).slice(0, 10);
+  const many = images.length > 1;
+  const first = escapeHtml(images[0]);
+  const slides = images.map((u, i) =>
+    `<div class="gSlide"><img class="heroMedia" src="${escapeHtml(u)}" alt="Photo ${i + 1} of ${images.length}" ${i ? 'loading="lazy"' : 'loading="eager"'} /></div>`
+  ).join("");
   return `
-    <div class="${heroClass} ozPhoto" id="heroEl" role="button" tabindex="0" aria-label="View photo full size">
-      <div class="vBackdrop" style="background-image:url('${src}')"></div>
-      <img class="heroMedia" src="${src}" alt="Post media" loading="eager" />
+    <div class="${heroClass} ozPhoto${many ? " ozGallery" : ""}" id="heroEl" role="button" tabindex="0" aria-label="View photo full size">
+      <div class="vBackdrop" style="background-image:url('${first}')"></div>
+      <div class="gTrack">${slides}</div>
+      ${many ? `
+      <div class="gCount"><span class="gNow">1</span>/${images.length}</div>
+      <button class="gNav gPrev" type="button" aria-label="Previous photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="gNav gNext" type="button" aria-label="Next photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+      <div class="gDots">${images.map((_, i) => `<i${i ? "" : ' class="on"'}></i>`).join("")}</div>` : ""}
       <span class="pZoom" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5"/></svg></span>
       ${overlay}
     </div>`;
@@ -1334,10 +1449,20 @@ function safeText(v) {
   return String(v).trim();
 }
 
-function pickFirstHttp(v) {
+// media_url holds one link, a comma list ("a,b") or a JSON array ('["a","b"]').
+function mediaList(v) {
   const s = safeText(v);
-  if (!s) return "";
-  return s.startsWith("http://") || s.startsWith("https://") ? s : "";
+  if (!s) return [];
+  let list = null;
+  if (s.startsWith("[")) {
+    try { const j = JSON.parse(s); if (Array.isArray(j)) list = j.map((x) => safeText(x)); } catch (_) {}
+  }
+  if (!list) list = s.split(",").map((x) => x.trim());
+  return list.filter((x) => /^https?:\/\//.test(x));
+}
+
+function pickFirstHttp(v) {
+  return mediaList(v)[0] || "";
 }
 
 function normalizeHandle(handle, fallbackName) {
